@@ -1,0 +1,94 @@
+{
+  "name": "copilot-account-switcher",
+  "displayName": "Copilot Account Switcher",
+  "description": "Manage GitHub accounts and open VS Code's Copilot account preferences.",
+  "version": "0.1.0",
+  "publisher": "local",
+  "engines": {
+    "vscode": "^1.101.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "copilotAccountSwitcher",
+          "title": "GitHub Accounts",
+          "icon": "resources/github.svg"
+        }
+      ]
+    },
+    "views": {
+      "copilotAccountSwitcher": [
+        {
+          "id": "copilotAccountSwitcher.accounts",
+          "name": "GitHub Accounts",
+          "visibility": "visible"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "copilotAccountSwitcher.accounts",
+        "contents": "No GitHub accounts are available.\n[Add a GitHub account](command:copilotAccountSwitcher.addAccount)",
+        "when": "view == copilotAccountSwitcher.accounts"
+      }
+    ],
+    "commands": [
+      {
+        "command": "copilotAccountSwitcher.openAccountPicker",
+        "title": "Copilot Account Switcher: Select Account"
+      },
+      {
+        "command": "copilotAccountSwitcher.addAccount",
+        "title": "Copilot Account Switcher: Add GitHub Account"
+      },
+      {
+        "command": "copilotAccountSwitcher.removeAccount",
+        "title": "Copilot Account Switcher: Hide GitHub Account"
+      },
+      {
+        "command": "copilotAccountSwitcher.manageCopilotPreference",
+        "title": "Copilot Account Switcher: Manage GitHub Copilot Account Preference"
+      },
+      {
+        "command": "copilotAccountSwitcher.manageCopilotChatPreference",
+        "title": "Copilot Account Switcher: Manage Copilot Chat Account Preference"
+      },
+      {
+        "command": "copilotAccountSwitcher.selectAccount",
+        "title": "Copilot Account Switcher: Request Account Switch"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "copilotAccountSwitcher.addAccount",
+          "when": "view == copilotAccountSwitcher.accounts",
+          "group": "navigation"
+        },
+        {
+          "command": "copilotAccountSwitcher.removeAccount",
+          "when": "view == copilotAccountSwitcher.accounts",
+          "group": "navigation"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "watch": "tsc -watch -p .",
+    "vscode:prepublish": "npm run compile"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.30",
+    "@types/vscode": "^1.101.0",
+    "typescript": "^5.8.3"
+  }
+}
