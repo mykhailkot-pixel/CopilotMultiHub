@@ -1,7 +1,7 @@
 {
   "name": "copilot-account-switcher",
   "displayName": "Copilot Account Switcher",
-  "description": "Manage GitHub accounts and open VS Code's Copilot account preferences.",
+  "description": "Manage GitHub accounts and AI agent skills in VS Code.",
   "version": "0.1.0",
   "publisher": "local",
   "engines": {
@@ -30,6 +30,12 @@
           "id": "copilotAccountSwitcher.accounts",
           "name": "GitHub Accounts",
           "visibility": "visible"
+        },
+        {
+          "id": "copilotAccountSwitcher.skills",
+          "name": "Skill Manager",
+          "type": "webview",
+          "visibility": "visible"
         }
       ]
     },
@@ -38,12 +44,25 @@
         "view": "copilotAccountSwitcher.accounts",
         "contents": "No GitHub accounts are available.\n[Add a GitHub account](command:copilotAccountSwitcher.addAccount)",
         "when": "view == copilotAccountSwitcher.accounts"
+      },
+      {
+        "view": "copilotAccountSwitcher.skills",
+        "contents": "Add a local skill folder or public GitHub source to get started.",
+        "when": "view == copilotAccountSwitcher.skills"
       }
     ],
     "commands": [
       {
+        "command": "copilotAccountSwitcher.openSkillManager",
+        "title": "Copilot Account Switcher: Open Skill Manager"
+      },
+      {
         "command": "copilotAccountSwitcher.openAccountPicker",
         "title": "Copilot Account Switcher: Select Account"
+      },
+      {
+        "command": "copilotAccountSwitcher.switchCheckedAccounts",
+        "title": "Copilot Account Switcher: Switch Checked Accounts"
       },
       {
         "command": "copilotAccountSwitcher.addAccount",
@@ -69,6 +88,16 @@
     "menus": {
       "view/title": [
         {
+          "command": "copilotAccountSwitcher.switchCheckedAccounts",
+          "when": "view == copilotAccountSwitcher.accounts",
+          "group": "navigation"
+        },
+        {
+          "command": "copilotAccountSwitcher.openSkillManager",
+          "when": "view == copilotAccountSwitcher.skills",
+          "group": "navigation"
+        },
+        {
           "command": "copilotAccountSwitcher.addAccount",
           "when": "view == copilotAccountSwitcher.accounts",
           "group": "navigation"
@@ -79,10 +108,27 @@
           "group": "navigation"
         }
       ]
+    },
+    "configuration": {
+      "title": "Copilot Account Switcher",
+      "properties": {
+        "skillManager.globalDirectory": {
+          "type": "string",
+          "default": "~/.agents/skills",
+          "description": "User-level directory used for global skill installations."
+        },
+        "skillManager.catalog": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "description": "Additional local skill folders or public GitHub repository/directory URLs to discover."
+        }
+      }
     }
   },
   "scripts": {
     "compile": "tsc -p .",
+    "test": "npm run compile && node --test",
     "watch": "tsc -watch -p .",
     "vscode:prepublish": "npm run compile"
   },

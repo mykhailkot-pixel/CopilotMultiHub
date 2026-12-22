@@ -6,6 +6,13 @@ import { AccountSwitchService } from './services/accountSwitchService';
 import { AiCreditUsage, AiCreditUsageService } from './services/aiCreditUsageService';
 import { CopilotIntegration } from './services/copilotIntegration';
 import { CopilotTarget, GitHubAccount } from './types/account';
+import { SkillManagerViewProvider } from './providers/skillManagerViewProvider';
+import { GitHubSkillSourceService } from './skills/githubSkillSource';
+import { SkillImporter } from './skills/skillImporter';
+import { SkillInstaller } from './skills/skillInstaller';
+import { SkillLibrary } from './skills/skillLibrary';
+import { SkillManager } from './skills/skillManager';
+import { SkillRegistry } from './skills/skillRegistry';
 
 export function activate(context: vscode.ExtensionContext): void {
   const output = vscode.window.createOutputChannel('Copilot Account Switcher');
@@ -15,8 +22,20 @@ export function activate(context: vscode.ExtensionContext): void {
   const copilot = new CopilotIntegration();
   const switchService = new AccountSwitchService(accounts, copilot);
   const viewProvider = new AccountViewProvider(context, accounts, output);
+  const githubSkillSource = new GitHubSkillSourceService();
+  const skillRegistry = new SkillRegistry(context, githubSkillSource);
+  const skillInstaller = new SkillInstaller(githubSkillSource);
+  const skillLibrary = new SkillLibrary(context, githubSkillSource);
+  const skillManager = new SkillManager(skillRegistry, skillInstaller, skillLibrary);
+  const skillImporter = new SkillImporter(skillRegistry, githubSkillSource, skillLibrary);
+  const skillViewProvider = new SkillManagerViewProvider(context, skillManager, skillImporter, output);
+  const skillView = vscode.window.registerWebviewViewProvider(
+    'copilotAccountSwitcher.skills',
+    skillViewProvider
+  );
   const treeView = vscode.window.createTreeView('copilotAccountSwitcher.accounts', {
     treeDataProvider: viewProvider,
+    manageCheckboxStateManually: true,
     showCollapseAll: false
   });
   const statusItem = vscode.window.createStatusBarItem(
@@ -30,8 +49,24 @@ export function activate(context: vscode.ExtensionContext): void {
   statusItem.tooltip = 'Select a GitHub account or manage Copilot account preferences';
   statusItem.show();
 
-  context.subscriptions.push(output, treeView, statusItem);
   context.subscriptions.push(
+    output,
+    treeView,
+    treeView.onDidChangeCheckboxState(event => {
+      void viewProvider.setCheckboxState(event.items).catch(error => {
+        void showError('Unable to update checked accounts', error);
+      });
+    }),
+    statusItem,
+    skillView
+  );
+  context.subscriptions.push(
+    vscode.commands.registerCommand('copilotAccountSwitcher.switchCheckedAccounts', async () => {
+      await switchCheckedAccounts(accounts, viewProvider, switchService);
+    }),
+    vscode.commands.registerCommand('copilotAccountSwitcher.openSkillManager', async () => {
+      await vscode.commands.executeCommand('workbench.view.extension.copilotAccountSwitcher');
+    }),
     vscode.commands.registerCommand('copilotAccountSwitcher.openAccountPicker', async () => {
       await openNativeCopilotSwitchMenu(copilot, accounts, switchService, creditUsage);
     }),
@@ -71,6 +106,46 @@ export function activate(context: vscode.ExtensionContext): void {
     void updateStatusItem(accounts, statusItem, output);
   }));
   void updateStatusItem(accounts, statusItem, output);
+}
+
+async function switchCheckedAccounts(
+  accounts: AccountRepository,
+  viewProvider: AccountViewProvider,
+  switchService: AccountSwitchService
+): Promise<void> {
+  try {
+    const checkedIds = new Set(viewProvider.getCheckedAccountIds());
+    const selectedAccounts = (await accounts.getAccounts())
+      .filter(account => checkedIds.has(account.id));
+    if (!selectedAccounts.length) {
+      await vscode.window.showInformationMessage('Check one or more GitHub accounts first.');
+      return;
+    }
+
+    for (const [index, account] of selectedAccounts.entries()) {
+      const targetLabel = await switchService.requestSwitch(account, false);
+      if (!targetLabel) {
+        return;
+      }
+
+      if (index < selectedAccounts.length - 1) {
+        const answer = await vscode.window.showInformationMessage(
+          `Select "${account.label}" in the ${targetLabel} account-preference picker. When finished, continue to the next checked account.`,
+          'Continue',
+          'Stop'
+        );
+        if (answer !== 'Continue') {
+          return;
+        }
+      }
+    }
+
+    await vscode.window.showInformationMessage(
+      'Finished opening account-preference pickers for the checked accounts. VS Code does not let this extension verify the selected accounts.'
+    );
+  } catch (error) {
+    await showError('Unable to process checked GitHub accounts', error);
+  }
 }
 
 async function openNativeCopilotSwitchMenu(
@@ -252,7 +327,7 @@ async function updateStatusItem(
     const lastRequestedId = accounts.getLastRequestedAccountId();
     const selected = (await accounts.getAccounts()).find(account => account.id === lastRequestedId);
     statusItem.text = selected
-      ? `$(github) ${selected.label} (requested)`
+      ? `$(github) ${selected.label} (last requested)`
       : '$(github) GitHub Accounts';
     statusItem.tooltip = selected
       ? `Last requested here: ${selected.label}. Copilot's actual account is not exposed by VS Code.`

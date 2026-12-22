@@ -1,35 +1,24 @@
 # Copilot Account Switcher
 
-This VS Code extension lists GitHub accounts managed by VS Code, supports adding an account through VS Code's GitHub authentication flow, and provides a status-bar button at the bottom-left plus an Activity Bar view.
+Manage GitHub accounts and AI agent skills from VS Code.
 
-## Important account-switching limitation
+## GitHub accounts
 
-VS Code's public extension API can enumerate GitHub accounts and request GitHub authentication sessions. It does **not** expose an API to read or set another extension's preferred account. In particular, this extension cannot programmatically set or confirm the account used by `GitHub.copilot` or `GitHub.copilot-chat`.
+- Add an account from the **GitHub Accounts** view. VS Code opens GitHub sign-in in your browser.
+- Click the account-switcher button in the bottom-left status bar to choose an account and follow VS Code's Copilot account-preference menu.
+- Check accounts in the **GitHub Accounts** list, then use **Switch Checked Accounts** in the view toolbar to walk through them one at a time. For each account, choose the Copilot extension and select the account in VS Code's preference picker before continuing.
+- The account marked **Last requested · active account not verified** is the last one you asked this extension to use. VS Code does not let the extension confirm which account Copilot is currently using.
+- The account picker may show AI credits used when GitHub makes that information available. Some account and billing types do not provide usage details.
+- Hiding an account only removes it from this extension's list; it does not sign it out of VS Code.
 
-The bottom-left button opens this extension's account picker. Each account shows its current-month AI credits, first as “Loading AI credit usage…” and then as the GitHub response arrives. Accounts for which GitHub doesn't return usage show an explanatory unavailable message. The picker also offers a shortcut to Copilot's `github.copilot.chat.toggleStatusMenu` command for sign-in and status actions.
+## Skill Manager
 
-As a fallback for older Copilot versions or missing status-menu support, the extension isolates a call to VS Code's internal `_manageAccountPreferencesForExtension` command. That fallback opens VS Code's account-preference picker but does not accept or verify a selected account. Copilot and Copilot Chat may have separate preferences, so manage them separately.
+Open **Skill Manager** in the **GitHub Accounts** view to browse and install skills.
 
-The status bar and view label the last account requested through this extension, **not** the account currently used by Copilot. VS Code does not expose that current preference to extensions.
+- Add a skill from a local folder containing `SKILL.md` or from a public GitHub repository or skill-folder URL.
+- Imported folders and GitHub skills are copied into a persistent local library managed by the extension. They remain available across workspaces and can be installed again without downloading the GitHub source.
+- Choose a workspace destination (`.github/skills`, `.agents/skills`, or `.claude/skills`) or the user-level skills folder.
+- Install, update, and remove skills from their cards. Updates and removals ask for confirmation; updates replace the installed files.
+- The extension does not run scripts included with imported skills.
 
-## Accounts and privacy
-
-- Adding an account uses `vscode.authentication.getSession('github', [], { forceNewSession: true })`; VS Code owns the browser OAuth flow and credential storage.
-- Usage is requested from GitHub's documented user AI-credit billing endpoint using the account's existing VS Code authentication session. Access tokens are sent only in memory and are not stored by this extension.
-- The billing usage endpoint reports usage billed directly to personal accounts. Organization- or enterprise-billed Copilot usage is excluded; for those accounts the picker explains that GitHub doesn't expose personal usage and offers a link to GitHub billing. The endpoint reports usage, not the plan allowance, so the picker shows credits used rather than guessing a remaining percentage.
-- OAuth tokens are never persisted by this extension.
-- Hiding an account only removes it from this extension's list. It does not sign the account out of VS Code.
-- Avatar images are fetched from GitHub and cached in the extension's global storage.
-
-## Placement
-
-The Activity Bar view container is contributed through `viewsContainers.activitybar`. VS Code does not provide an extension contribution property to pin a custom Activity Bar container to its bottom. The extension also contributes a persistent left-aligned Status Bar item, which is the supported bottom-left placement.
-
-## Development
-
-```powershell
-npm install
-npm run compile
-```
-
-There are no automated tests or VS Code UI test harness in this project. Browser sign-in and account-preference behavior require manual testing inside VS Code with at least two GitHub accounts and both Copilot extensions installed.
+The user-level install folder defaults to `~/.agents/skills` and can be changed in the extension settings. Additional local folders and public GitHub sources can be added under **Copilot Account Switcher: Skill Manager Catalog**.

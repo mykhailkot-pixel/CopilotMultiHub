@@ -20,13 +20,13 @@ export class AccountSwitchService {
     private readonly copilot: CopilotIntegration
   ) {}
 
-  async requestSwitch(account: GitHubAccount): Promise<void> {
+  async requestSwitch(account: GitHubAccount, showNotice = true): Promise<string | undefined> {
     const choice = await vscode.window.showQuickPick(TARGET_CHOICES, {
       title: `Open account preferences for ${account.label}`,
       placeHolder: 'Copilot and Copilot Chat have separate account preferences'
     });
     if (!choice) {
-      return;
+      return undefined;
     }
 
     const target: CopilotTarget = choice.label === 'GitHub Copilot'
@@ -35,9 +35,12 @@ export class AccountSwitchService {
     const targetLabel = await this.copilot.openAccountPreferencePicker(target);
     await this.accounts.rememberRequestedAccount(account.id);
 
-    await vscode.window.showInformationMessage(
-      `VS Code's ${targetLabel} account picker is open. Select "${account.label}" there. ` +
-      'Repeat for the other Copilot extension if needed. VS Code does not expose the result to this extension.'
-    );
+    if (showNotice) {
+      await vscode.window.showInformationMessage(
+        `VS Code's ${targetLabel} account picker is open. Select "${account.label}" there. ` +
+        'Repeat for the other Copilot extension if needed. VS Code does not expose the result to this extension.'
+      );
+    }
+    return targetLabel;
   }
 }

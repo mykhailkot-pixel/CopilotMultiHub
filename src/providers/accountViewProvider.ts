@@ -8,10 +8,12 @@ import { createAccountItem } from '../ui/accountItem';
 
 const MAX_AVATAR_BYTES = 512 * 1024;
 const MAX_AVATAR_REDIRECTS = 4;
+const CHECKED_ACCOUNTS_KEY = 'checkedGitHubAccountIds';
 
 export class AccountViewProvider implements vscode.TreeDataProvider<GitHubAccount> {
   private readonly changes = new vscode.EventEmitter<GitHubAccount | undefined>();
   private readonly avatarUris = new Map<string, vscode.Uri>();
+  private readonly checkedAccountIds: Set<string>;
 
   readonly onDidChangeTreeData = this.changes.event;
 
@@ -20,6 +22,7 @@ export class AccountViewProvider implements vscode.TreeDataProvider<GitHubAccoun
     private readonly accounts: AccountRepository,
     private readonly output: vscode.OutputChannel
   ) {
+    this.checkedAccountIds = new Set(context.globalState.get<string[]>(CHECKED_ACCOUNTS_KEY, []));
     context.subscriptions.push(
       this.changes,
       accounts.onDidChange(() => this.refresh())
@@ -34,8 +37,42 @@ export class AccountViewProvider implements vscode.TreeDataProvider<GitHubAccoun
     return createAccountItem(
       account,
       this.accounts.getLastRequestedAccountId(),
+      this.checkedAccountIds.has(account.id),
       this.avatarUris.get(account.id)
     );
+  }
+
+  getCheckedAccountIds(): readonly string[] {
+    return [...this.checkedAccountIds];
+  }
+
+  async setCheckboxState(items: ReadonlyArray<[GitHubAccount, vscode.TreeItemCheckboxState]>): Promise<void> {
+    const previousSelection = new Set(this.checkedAccountIds);
+    for (const [account, state] of items) {
+      if (state === vscode.TreeItemCheckboxState.Checked) {
+        this.checkedAccountIds.add(account.id);
+      } else {
+        this.checkedAccountIds.delete(account.id);
+      }
+    }
+
+    try {
+      const availableIds = new Set((await this.accounts.getAccounts()).map(account => account.id));
+      for (const accountId of this.checkedAccountIds) {
+        if (!availableIds.has(accountId)) {
+          this.checkedAccountIds.delete(accountId);
+        }
+      }
+      await this.context.globalState.update(CHECKED_ACCOUNTS_KEY, [...this.checkedAccountIds]);
+      this.refresh();
+    } catch (error) {
+      this.checkedAccountIds.clear();
+      previousSelection.forEach(accountId => this.checkedAccountIds.add(accountId));
+      this.refresh();
+      const detail = error instanceof Error ? error.message : String(error);
+      this.output.appendLine(`Unable to save checked GitHub accounts: ${detail}`);
+      throw error;
+    }
   }
 
   async getChildren(): Promise<GitHubAccount[]> {
